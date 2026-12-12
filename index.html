@@ -79,6 +79,7 @@ const LANG = {PT: 'pt', BR: 'br', EN: 'gb', ES: 'es', FR: 'fr', IT: 'it', JP: 'j
 let S = JSON.parse(localStorage.getItem('sess') || 'null');
 let D = {me: {}, libs: [], cols: [], fl: [], fc: []};
 let sb = localStorage.getItem('sb') !== '0';
+let sortBy = localStorage.getItem('sort') || 'az';
 let P = {}, R = [], mtc = 'vol', rvol = null, X = {locked: [], wls: [], wcols: [], fw: []}, wl = null, wopen = null, wm = 'wished', wtab = 'col', wmc = 'new', qaForm = null, keepEd = true, lastView = null;
 let view = 'lib', lib = 'all', q = '', lf = '', mtab = 'col', mc = 'new', open = null, nc = 0;
 let cart = [], mine = [], areq = [], users = [], notes = [], shown = new Set(), dragEl = null;
@@ -168,10 +169,12 @@ function draw() {
   keepEd = true;
 }
 
+const lastAdd = c => c.volumes.length ? Math.max(...c.volumes.map(v => v.id)) : 0;
+const sortCols = cs => [...cs].sort((a, b) => (sortBy === 'new' ? lastAdd(b) - lastAdd(a) : 0) || a.title.localeCompare(b.title, 'pt', {sensitivity: 'base'}));
 const filt = () => D.cols.filter(c => (lib === 'all' || c.library_id === +lib) && (!lf || c.lang === lf) && c.title.toLowerCase().includes(q.toLowerCase()));
 function gridH() {
   if (view === 'wl') return wgridH();
-  const cs = filt(); if (!cs.length) return '<div class="empty" style="grid-column:1/-1">Nada encontrado.</div>';
+  const cs = sortCols(filt()); if (!cs.length) return '<div class="empty" style="grid-column:1/-1">Nada encontrado.</div>';
   return cs.map(c => { const l = libOf(c.library_id), free = c.volumes.filter(v => !v.holder).length, os = ownerScore(c);
     return `<button class="card" style="--c:${esc(l.color)}" data-a="open" data-id="${c.id}"><div class="cover">${c.image ? `<img src="${esc(c.image)}" alt="">` : esc(c.title[0])}${X.locked.includes(c.id) ? '<span class="lock" title="Locked: coleção completa">🔒</span>' : ''}<span class="lab">${flag(c.lang)}</span></div>
     <div class="m"><b>${esc(c.title)}</b><small>${free} de ${c.volumes.length} disponíveis</small>${os != null ? '<br>' + stars(os) : ''}${lib === 'all' ? `<br><span class="tag">${esc(l.owner)}</span>` : ''}</div></button>`; }).join('');
@@ -182,7 +185,7 @@ function libV() {
   return `<div class="top"><div><h1>${L ? esc(L.name) : 'Todas as Bibliotecas'}</h1>${L ? `<span class="tag">${esc(L.owner)}</span>` : ''}</div>
     ${L && !mine_(L) ? folBtn('l', L.id, D.fl.includes(L.id)) : ''}</div>
     <div class="bar"><input id="q" placeholder="Pesquisar por nome…" value="${esc(q)}"><select id="lf"><option value="">Todos os idiomas</option>
-    ${Object.keys(LANG).map(l => `<option ${lf === l ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+    ${Object.keys(LANG).map(l => `<option ${lf === l ? 'selected' : ''}>${l}</option>`).join('')}</select><select id="so"><option value="az" ${sortBy === 'az' ? 'selected' : ''}>Ordem alfabética</option><option value="new" ${sortBy === 'new' ? 'selected' : ''}>Volumes adicionados recentemente</option></select></div>
     <div class="grid" id="grid">${gridH()}</div>`;
 }
 function modal() {
@@ -262,7 +265,7 @@ const nt = s => String(s).trim().toLowerCase();
 const myW = () => X.wls.find(w => w.owner_id === D.me.id);
 const ownedOf = (w, c) => D.cols.find(x => libOf(x.library_id)?.owner_id === w.owner_id && x.title.trim().toLowerCase() === c.title.trim().toLowerCase());
 function wgridH() {
-  const cs = X.wcols.filter(c => (wl === 'all' || c.wishlist_id === wl) && (!lf || c.lang === lf) && c.title.toLowerCase().includes(q.toLowerCase()));
+  const cs = sortCols(X.wcols.filter(c => (wl === 'all' || c.wishlist_id === wl) && (!lf || c.lang === lf) && c.title.toLowerCase().includes(q.toLowerCase())));
   if (!cs.length) return '<div class="empty" style="grid-column:1/-1">Nada encontrado.</div>';
   return cs.map(c => { const w = X.wls.find(x => x.id === c.wishlist_id), o = ownedOf(w, c);
     return `<button class="card" style="--c:${esc(w.color)}" data-a="wopen" data-id="${c.id}"><div class="cover">${c.image ? `<img src="${esc(c.image)}" alt="">` : esc(c.title[0])}<span class="lab">${flag(c.lang)}</span></div>
@@ -273,7 +276,7 @@ function wlV() {
   const w = wl === 'all' ? null : X.wls.find(x => x.id === wl); if (wl !== 'all' && !w) return '<div class="empty">Escolhe uma wishlist na barra lateral.</div>';
   return `<div class="top"><div><h1>${w ? esc(w.name) : 'Todas as Wishlists'}</h1>${w ? `<span class="tag">${esc(w.owner)}</span>` : ''}</div>
     ${w && w.owner_id !== D.me.id ? folBtn('w', w.id, X.fw.includes(w.id)) : ''}</div>
-    <div class="bar"><input id="q" placeholder="Pesquisar por nome…" value="${esc(q)}"><select id="lf"><option value="">Todos os idiomas</option>${Object.keys(LANG).map(l => `<option ${lf === l ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+    <div class="bar"><input id="q" placeholder="Pesquisar por nome…" value="${esc(q)}"><select id="lf"><option value="">Todos os idiomas</option>${Object.keys(LANG).map(l => `<option ${lf === l ? 'selected' : ''}>${l}</option>`).join('')}</select><select id="so"><option value="az" ${sortBy === 'az' ? 'selected' : ''}>Ordem alfabética</option><option value="new" ${sortBy === 'new' ? 'selected' : ''}>Volumes adicionados recentemente</option></select></div>
     <div class="grid" id="grid">${wgridH()}</div>`;
 }
 function wmodal() {
@@ -428,7 +431,8 @@ document.addEventListener('click', e => {
 });
 document.addEventListener('submit', e => { const f = e.target.closest('[data-f]'); if (f) { e.preventDefault(); F[f.dataset.f](f); } });
 document.addEventListener('input', e => { if (e.target.id === 'q') { q = e.target.value; $('#grid').innerHTML = gridH(); } });
-document.addEventListener('change', e => { if (e.target.id === 'lf') { lf = e.target.value; $('#grid').innerHTML = gridH(); }
+document.addEventListener('change', e => { if (e.target.id === 'so') { sortBy = e.target.value; localStorage.setItem('sort', sortBy); $('#grid').innerHTML = gridH(); }
+  if (e.target.id === 'lf') { lf = e.target.value; $('#grid').innerHTML = gridH(); }
   if (e.target.dataset.ch === 'impw') { const c = X.wcols.find(x => x.id === +e.target.value), f = e.target.form;
     if (c) { f.t.value = c.title; f.l.value = c.lang; f.iu.value = c.image || ''; toast('Dados importados da wishlist (sem volumes)'); } }
   if (e.target.dataset.ch === 'imp') { const c = D.cols.find(x => x.id === +e.target.value), f = e.target.form;
